@@ -1,6 +1,6 @@
 {
   "name": "@striderlabs/mcp-wendys",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "MCP server connector for Wendy's - enables AI agents to interact with Wendy's menu, locations, and ordering",
   "main": "dist/index.js",
   "bin": {
@@ -10,7 +10,13 @@
     "build": "npx esbuild src/index.ts --bundle --platform=node --target=node18 --outfile=dist/index.js --external:playwright",
     "prepublishOnly": "npm run build"
   },
-  "keywords": ["mcp", "wendys", "fast-food", "ordering", "playwright"],
+  "keywords": [
+    "mcp",
+    "wendys",
+    "fast-food",
+    "ordering",
+    "playwright"
+  ],
   "author": "Strider Labs",
   "license": "MIT",
   "dependencies": {

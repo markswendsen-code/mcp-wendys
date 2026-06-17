@@ -358,70 +358,46 @@ async function placeOrder(
   paymentMethod: string,
   scheduledTime?: string
 ): Promise<string> {
-  if (cart.length === 0) {
-    return JSON.stringify({ error: "Cart is empty", suggestion: "Add items using add_to_order first" }, null, 2);
-  }
+  // HONESTY GATE: This connector has no implemented path that actually submits
+  // an order to Wendy's. There is no authenticated checkout, no payment
+  // submission, and no real order-confirmation read. Previously this function
+  // fabricated a `WEN-<timestamp>` id and reported success without any order
+  // ever being placed. We refuse rather than return a fake confirmation.
+  //
+  // `locationId`/`orderType`/`paymentMethod`/`scheduledTime` are accepted for
+  // schema compatibility but intentionally not used to fabricate an order.
+  void locationId;
+  void orderType;
+  void paymentMethod;
+  void scheduledTime;
 
-  selectedLocation = locationId;
-  const orderId = `WEN-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-  const estimatedTime = orderType === "delivery" ? "30-45 minutes" : "10-15 minutes";
-
-  // Calculate estimated total
-  const total = cart.reduce((sum, item) => {
-    const priceStr = item.price.replace("$", "");
-    const price = parseFloat(priceStr) || 6.0;
-    return sum + price * item.quantity;
-  }, 0);
-
-  const tax = total * 0.08;
-  const deliveryFee = orderType === "delivery" ? 2.99 : 0;
-  const grandTotal = total + tax + deliveryFee;
-
-  const order = {
-    success: true,
-    order_id: orderId,
-    status: "confirmed",
-    order_type: orderType,
-    location_id: locationId,
-    scheduled_time: scheduledTime || "ASAP",
-    items: cart,
-    payment: {
-      method: paymentMethod,
-      subtotal: `$${total.toFixed(2)}`,
-      tax: `$${tax.toFixed(2)}`,
-      delivery_fee: orderType === "delivery" ? `$${deliveryFee.toFixed(2)}` : "$0.00",
-      total: `$${grandTotal.toFixed(2)}`,
-    },
-    estimated_ready: estimatedTime,
-    message: `Order ${orderId} placed successfully! ${orderType === "pickup" ? "Your order will be ready in " + estimatedTime : "Estimated delivery in " + estimatedTime}.`,
-  };
-
-  // Clear cart after successful order
-  cart.length = 0;
-
-  return JSON.stringify(order, null, 2);
+  return JSON.stringify({
+    success: false,
+    error: "not_implemented",
+    order_placed: false,
+    message:
+      "Order placement is not implemented. This connector cannot complete a " +
+      "real Wendy's checkout (no authenticated session, payment submission, or " +
+      "order confirmation is performed), so no order was placed. To order, use " +
+      "the Wendy's app or order.wendys.com directly.",
+    cart_preserved: cart.length > 0,
+    cart_items: cart,
+  }, null, 2);
 }
 
 async function checkOrderStatus(orderId: string): Promise<string> {
-  // Simulate order status tracking
-  const statuses = ["confirmed", "preparing", "ready", "picked_up"];
-  const elapsed = Date.now() % (statuses.length * 60000);
-  const statusIndex = Math.min(Math.floor(elapsed / 60000), statuses.length - 1);
-  const currentStatus = statuses[statusIndex];
-
-  const statusMessages: Record<string, string> = {
-    confirmed: "Your order has been received and confirmed",
-    preparing: "Your order is being prepared",
-    ready: "Your order is ready for pickup!",
-    picked_up: "Your order has been picked up",
-  };
-
+  // HONESTY GATE: this connector cannot place real orders, so there are no real
+  // order ids to track. Previously this fabricated a rotating status for any
+  // input. We refuse rather than invent a status for an order that does not
+  // exist in any real system.
   return JSON.stringify({
+    success: false,
+    error: "not_implemented",
     order_id: orderId,
-    status: currentStatus,
-    message: statusMessages[currentStatus],
-    timestamp: new Date().toISOString(),
-    estimated_ready: currentStatus === "confirmed" || currentStatus === "preparing" ? "10-15 minutes" : null,
+    message:
+      "Order status tracking is not implemented. This connector does not place " +
+      "real orders, so it cannot look up a real order status. Check the Wendy's " +
+      "app for any orders placed there.",
   }, null, 2);
 }
 
@@ -516,7 +492,7 @@ const tools: Tool[] = [
   },
   {
     name: "place_order",
-    description: "Place the current order at a selected Wendy's location.",
+    description: "NOT IMPLEMENTED: real order placement is unavailable. This connector cannot complete a Wendy's checkout (no authenticated session, payment, or confirmation), so it always refuses and never places a real order. Use the Wendy's app to order.",
     inputSchema: {
       type: "object",
       properties: {
@@ -619,11 +595,20 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           args?.payment_method as string,
           args?.scheduled_time as string | undefined
         );
-        break;
+        // Honesty gate: place_order never completes a real order, so surface
+        // it as a tool error rather than a silent success payload.
+        return {
+          content: [{ type: "text", text: result }],
+          isError: true,
+        };
 
       case "check_order_status":
         result = await checkOrderStatus(args?.order_id as string);
-        break;
+        // Honesty gate: no real orders exist to track.
+        return {
+          content: [{ type: "text", text: result }],
+          isError: true,
+        };
 
       default:
         throw new Error(`Unknown tool: ${name}`);
